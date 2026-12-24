@@ -26,7 +26,7 @@ Likely causes, best first. Check before acting:
 1. Looks like db contention: Deadlock found when trying to get lock; try restarting transaction [db_contention]
    Evidence: ERROR x25 Deadlock found when trying to get lock; ...
 
-2295 log lines read, 50 kept. Answer from: offline stand-in for Gemini.
+2434 log lines read, 50 kept. Answer from: offline stand-in for Gemini.
 ```
 
 Save the fix, then run the same incident again:
@@ -79,7 +79,7 @@ flowchart LR
 | Correct cause in the top 3, **offline stand-in** | 23/30 |
 | Correct cause in the top 3, **Gemini** | not measured yet |
 
-The stand-in only matches keywords, so its score says nothing about Gemini. The incidents are also simpler than real ones. Taking just the latest 50 lines would keep the root cause in 28 of 30, so on these examples the ranking helps only a little.
+Each incident has 82 to 111 different log patterns, so the limit of 50 always applies. The stand-in only matches keywords, so its score says nothing about Gemini. The incidents are also simpler than real ones. Taking just the latest 50 lines would keep the root cause in 28 of 30, so on these examples the ranking helps only a little.
 
 ## AWS
 
@@ -94,7 +94,14 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests run the whole flow: alarm to report to repeat, all 30 replays, Gemini over HTTP against a fake server, and the Lambda handler against a simulated AWS. Without `boto3` and `moto`, the AWS tests are skipped.
+Six tests, each running the whole system from alarm to report:
+
+- The Lambda handler on a simulated AWS, from first diagnosis to instant repeat, and with logs, Gemini or its key unavailable
+- Gemini over HTTP against a fake server, checking the 50 line limit and that no secret is sent
+- Failed and duplicate alarm deliveries
+- All 30 replays, and a full command line session
+
+Without `boto3` and `moto`, the two AWS tests are skipped.
 
 ## Limitations
 
