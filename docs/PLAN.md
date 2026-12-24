@@ -26,3 +26,8 @@ CloudWatch alarm -> SNS -> Lambda -> read recent logs
 1. Plan and README
 2. Log grouping, line selection, diagnosis, knowledge base
 3. AWS adapters, SAM template, 30 replayed incidents, command line, CI
+
+## Later
+
+- Measure accuracy with the real Gemini
+- Deploy to staging and production with GitHub Actions
