@@ -1,4 +1,5 @@
-# Remembers incidents and the fixes that worked.
+# Knowledge base: stores incidents and the fixes that worked, in DynamoDB or a local file.
+# A fix is reused only if its key pattern is rising again and at least half of the other errors match.
 
 import json
 from dataclasses import asdict, dataclass, field
@@ -16,7 +17,7 @@ class Incident:
     alarm: str
     log_group: str
     time: float
-    source: str  # "knowledge base", "model" or "none"
+    source: str
     causes: list[Cause]
     patterns: list[dict]
     signature: list[str]
@@ -37,12 +38,10 @@ class Fix:
 
 
 def signature_of(patterns):
-    """The top new or rising errors, which together identify an incident."""
     return [p.id for p in patterns if p.is_rising_error][:SIGNATURE_SIZE]
 
 
 class KnowledgeBase:
-    """Works on any table with get, put and query, so DynamoDB and the local file behave the same."""
 
     def __init__(self, table):
         self.table = table
@@ -65,7 +64,6 @@ class KnowledgeBase:
         )
 
     def find_fix(self, log_group, patterns):
-        """The best saved fix whose key pattern is rising here and whose other errors overlap enough."""
         rising = {p.id for p in patterns if p.is_rising}
         current = set(signature_of(patterns))
         best, best_overlap = None, 0
@@ -80,7 +78,6 @@ class KnowledgeBase:
         return best
 
     def save_fix(self, incident, fix, cause=1, summary=None, category=None, pattern=None):
-        """Saves what fixed an incident. `cause` is the diagnosis that was right, counting from 1."""
         chosen = incident.causes[cause - 1] if 0 < cause <= len(incident.causes) else None
         if chosen is None and not (summary and pattern):
             raise ValueError("That incident has no such cause. Give a summary and a pattern ID instead.")

@@ -1,4 +1,6 @@
-# Groups log lines by error pattern and picks the most relevant ones.
+# Log grouping: masks the parts of a line that vary, so similar lines share one pattern with a stable ID.
+# Ranks patterns by severity and by how much more frequent they are than before the trouble.
+# Also masks secrets, before any line leaves for the model.
 
 import hashlib
 import json
@@ -10,7 +12,6 @@ from dataclasses import dataclass
 SEVERITY = {"FATAL": 6, "ERROR": 5, "WARN": 3, "INFO": 1, "DEBUG": 0.5}
 ALIASES = {"CRITICAL": "FATAL", "SEVERE": "ERROR", "WARNING": "WARN", "TRACE": "DEBUG"}
 MAX_EXAMPLE = 400
-# Usual errors drift up and down by chance. 0.5 means at least three times as frequent as before.
 RISING = 0.5
 
 _LEVEL = re.compile(r"\b(FATAL|CRITICAL|ERROR|SEVERE|WARNING|WARN|INFO|DEBUG|TRACE)\b")
@@ -19,7 +20,6 @@ _TIMESTAMP = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]
 _PREFIX = re.compile(r"^[\s\[\]|:-]+")
 _LAMBDA_NOISE = re.compile(r"^(START|END|INIT_START) ")
 
-# Order matters: specific shapes first, bare numbers last.
 _MASKS = [
     (re.compile(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", re.I), "<id>"),
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), "<email>"),
@@ -27,7 +27,6 @@ _MASKS = [
     (re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{8,}\b", re.I), "<id>"),
     (re.compile(r"\b\w*\d+[A-Za-z]+\d\w*\b"), "<id>"),
 ]
-# Keeps HTTP statuses, because a 404 and a 503 are different problems.
 _NUMBER = re.compile(r"((?:status|HTTP|code)[\"' =:]{0,3}[1-5]\d\d\b)|\d+(?:\.\d+)?", re.I)
 
 _SECRETS = [
@@ -77,7 +76,6 @@ def redact(text):
 
 
 def parse_line(text):
-    """Level and message of a plain or JSON log line."""
     text = text.strip()
     if text.startswith("{"):
         try:
@@ -107,7 +105,6 @@ def _guess_level(text):
 
 
 def _one_line(text):
-    """A stack trace says the most in its first and last lines."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if len(lines) < 2:
         return " ".join(lines)
@@ -127,7 +124,6 @@ def pattern_id(template):
 
 
 def group(lines, baseline=()):
-    """Patterns in `lines`, best first. `baseline` is what the service logged before the trouble."""
     before = Counter(template_of(message) for _, message in _parsed(baseline))
     groups = {}
     lines = _useful(lines)

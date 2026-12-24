@@ -1,10 +1,9 @@
-# Writes an incident up for the on-call engineer.
+# Report writer: turns an incident into the message the on-call engineer reads.
 
 SHOWN_PATTERNS = 5
 
 
 def subject_of(incident):
-    # SNS subjects must be short, plain ASCII.
     title = incident.causes[0].category.replace("_", " ") if incident.causes else "no diagnosis"
     return f"[{title}] {incident.alarm}".encode("ascii", "replace").decode()[:100]
 

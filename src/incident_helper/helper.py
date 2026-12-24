@@ -1,4 +1,6 @@
-# The whole flow, from alarm to answer.
+# Main flow: alarm, logs, patterns, known fix or model, report.
+# If the logs or the model are unavailable, the report still goes out and says so.
+# A retry after a failed notification sends the saved answer instead of asking the model again.
 
 import time
 
@@ -14,7 +16,7 @@ MAX_LINES_READ = 10_000
 
 
 class LogsError(Exception):
-    """The logs could not be read."""
+    pass
 
 
 class IncidentHelper:
@@ -37,7 +39,6 @@ class IncidentHelper:
                     "Undiagnosed": int(incident.source == "none"),
                 }
             )
-        # A retry after a failed notification sends the saved answer instead of asking the model again.
         if not incident.notified:
             self.notify(subject_of(incident), text_of(incident))
             incident.notified = True

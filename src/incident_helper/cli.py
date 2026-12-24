@@ -1,4 +1,4 @@
-# Command line: try an incident, save its fix, replay them all.
+# Command line: list and simulate incidents, save a fix, or replay them all.
 
 import argparse
 import os

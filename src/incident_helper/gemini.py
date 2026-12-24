@@ -1,4 +1,4 @@
-# Calls the Gemini API with the standard library.
+# Gemini client: asks for a JSON answer, tries twice and stays within a time budget. Standard library only.
 
 import json
 import time
@@ -13,7 +13,6 @@ RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
 class Gemini:
-    """Tries twice, and never takes longer than `budget` seconds in total."""
 
     def __init__(self, api_key, model=DEFAULT_MODEL, budget=40, url=URL):
         self.api_key, self.budget, self.url = api_key, budget, url.format(model=model)

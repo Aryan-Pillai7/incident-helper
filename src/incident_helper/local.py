@@ -1,4 +1,5 @@
-# Local stand-ins for AWS and Gemini. Nothing here uses the network.
+# Local stand-ins: logs in memory, a JSON file as the table, and a keyword matcher in place of Gemini.
+# Nothing here uses the network, and the matcher's score says nothing about Gemini's.
 
 import json
 import re
@@ -17,7 +18,6 @@ class MemoryLogs:
 
 
 class FileTable:
-    """A tiny DynamoDB: same keys and calls, kept in a JSON file, or in memory without a path."""
 
     def __init__(self, path=None):
         self.path = Path(path) if path else None
@@ -36,7 +36,6 @@ class FileTable:
             self.path.write_text(json.dumps(self.items, indent=1), "utf-8")
 
 
-# Generic keywords only. This is a stand-in to run the pipeline offline, not a measure of Gemini.
 KEYWORDS = {
     "db_connections": r"connection pool|too many (clients|connections)|connection slots",
     "db_contention": r"deadlock|lock wait|lock timeout|slow query",
@@ -57,7 +56,6 @@ KEYWORDS = {
 
 
 def offline_model(prompt):
-    """Answers like the model would, using keywords on the lines in the prompt."""
     scores, evidence = {}, {}
     for row in prompt.splitlines():
         found = re.match(r"(P\d+) \| (\w+) \| x\d+ \| [^|]+ \| (\w+) \| (.*)", row)

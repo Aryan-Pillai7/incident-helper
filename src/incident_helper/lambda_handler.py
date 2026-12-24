@@ -1,4 +1,4 @@
-# Lambda entry point.
+# Lambda entry point: connects the main flow to AWS and handles each alarm in the event.
 
 import os
 from functools import cache

@@ -1,4 +1,5 @@
-# The AWS side: CloudWatch Logs, DynamoDB, SNS, SSM and metrics.
+# AWS services: CloudWatch Logs, DynamoDB, SNS and SSM, behind the same calls as the local stand-ins.
+# Metrics are printed as log lines that CloudWatch turns into metrics, so they need no extra permission.
 
 import json
 import time
@@ -21,7 +22,6 @@ class CloudWatchLogs:
         self.client, self.budget = boto3.client("logs", config=CONFIG), budget
 
     def read(self, log_group, start, end, limit):
-        """Lines in time order, and whether some were left out to stay within the limits."""
         lines, token, deadline = [], {}, time.monotonic() + self.budget
         window = {"startTime": int(start * 1000), "endTime": int(end * 1000) - 1}
         while True:
@@ -63,7 +63,6 @@ def sns_notifier(topic):
 
 
 def gemini_from_ssm(parameter, model):
-    """Fetches the API key on first use, so a missing key still leaves a report without a diagnosis."""
     client, ready = boto3.client("ssm", config=CONFIG), []
 
     def ask(prompt):
@@ -79,7 +78,6 @@ def gemini_from_ssm(parameter, model):
 
 
 def metrics_logger(stage):
-    """CloudWatch turns these log lines into metrics, so no extra call or permission is needed."""
 
     def emit(values):
         metrics = [{"Name": n, "Unit": "Seconds" if "Seconds" in n else "Count"} for n in values]

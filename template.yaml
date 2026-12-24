@@ -19,7 +19,6 @@ Parameters:
     Default: gemini-3.8-flash
 
 Resources:
-  # Point your CloudWatch alarms at this topic.
   AlarmTopic:
     Type: AWS::SNS::Topic
 

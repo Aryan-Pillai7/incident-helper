@@ -1,4 +1,5 @@
-# Asks the model for likely causes and checks its answer.
+# Diagnosis: builds the prompt for the model and checks its answer.
+# Causes that cite no log pattern we really sent are dropped.
 
 import json
 import re
@@ -61,7 +62,7 @@ Categories:
 
 
 class ModelError(Exception):
-    """The model could not be reached or gave an unusable answer."""
+    pass
 
 
 @dataclass
@@ -93,7 +94,6 @@ def build_prompt(alarm, patterns):
 
 
 def parse_answer(text, patterns):
-    """Causes that cite patterns we really sent. Evidence becomes pattern IDs."""
     try:
         raw = json.loads(re.sub(r"^```(?:json)?|```$", "", text.strip()))["causes"]
         ids = {f"P{number}": p.id for number, p in enumerate(patterns, 1)}

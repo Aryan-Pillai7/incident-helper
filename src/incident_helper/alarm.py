@@ -1,4 +1,5 @@
-# Reads the CloudWatch alarm inside an SNS event.
+# Alarm reader: finds the firing CloudWatch alarms in an SNS event and works out which log group to read.
+# The incident ID depends only on the alarm and when it fired, so a message delivered twice is one incident.
 
 import hashlib
 import json
@@ -20,7 +21,6 @@ class Alarm:
 
 
 def parse_sns_event(event):
-    """Alarms that are firing. Recoveries and unrelated messages are skipped."""
     alarms = []
     for record in event.get("Records", []):
         try:
@@ -35,7 +35,6 @@ def parse_sns_event(event):
 def _parse(message):
     trigger = message.get("Trigger") or {}
     changed = message["StateChangeTime"]
-    # SNS can deliver a message twice, so the ID depends only on the alarm and when it fired.
     key = f"{message.get('AlarmArn', message['AlarmName'])}|{changed}"
     return Alarm(
         id=hashlib.sha256(key.encode()).hexdigest()[:12],
@@ -48,7 +47,6 @@ def _parse(message):
 
 
 def _log_group(description, trigger):
-    """'logs: <group>' in the alarm description wins. Lambda alarms work without it."""
     if found := LOG_GROUP.search(description):
         return found[1].rstrip(".")
     for dimension in trigger.get("Dimensions") or []:
