@@ -10,6 +10,8 @@ from dataclasses import dataclass
 SEVERITY = {"FATAL": 6, "ERROR": 5, "WARN": 3, "INFO": 1, "DEBUG": 0.5}
 ALIASES = {"CRITICAL": "FATAL", "SEVERE": "ERROR", "WARNING": "WARN", "TRACE": "DEBUG"}
 MAX_EXAMPLE = 400
+# Usual errors drift up and down by chance. 0.5 means at least three times as frequent as before.
+RISING = 0.5
 
 _LEVEL = re.compile(r"\b(FATAL|CRITICAL|ERROR|SEVERE|WARNING|WARN|INFO|DEBUG|TRACE)\b")
 _TROUBLE = re.compile(r"exception|error|fail|timed? ?out|denied|refused|panic|traceback|killed", re.I)
@@ -60,8 +62,12 @@ class Pattern:
     score: float
 
     @property
-    def is_new_error(self):
-        return self.novelty > 0 and SEVERITY[self.level] >= SEVERITY["ERROR"]
+    def is_rising(self):
+        return self.novelty >= RISING
+
+    @property
+    def is_rising_error(self):
+        return self.is_rising and SEVERITY[self.level] >= SEVERITY["ERROR"]
 
 
 def redact(text):

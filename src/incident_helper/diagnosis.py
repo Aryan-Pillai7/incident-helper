@@ -75,7 +75,7 @@ class Cause:
 def build_prompt(alarm, patterns):
     rows = []
     for number, p in enumerate(patterns, 1):
-        trend = "new" if p.novelty == 1 else "rising" if p.novelty > 0.2 else "usual"
+        trend = "new" if p.novelty == 1 else "rising" if p.is_rising else "usual"
         minutes = (p.first_seen - alarm.time) / 60
         rows.append(f"P{number} | {p.level} | x{p.count} | first at {minutes:+.1f} min | {trend} | {p.example}")
     return "\n".join(

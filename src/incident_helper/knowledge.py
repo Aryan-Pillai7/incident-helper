@@ -37,8 +37,8 @@ class Fix:
 
 
 def signature_of(patterns):
-    """The top new errors, which together identify an incident."""
-    return [p.id for p in patterns if p.is_new_error][:SIGNATURE_SIZE]
+    """The top new or rising errors, which together identify an incident."""
+    return [p.id for p in patterns if p.is_rising_error][:SIGNATURE_SIZE]
 
 
 class KnowledgeBase:
@@ -65,13 +65,13 @@ class KnowledgeBase:
         )
 
     def find_fix(self, log_group, patterns):
-        """The best saved fix whose key pattern is new here and whose other errors overlap enough."""
-        new = {p.id for p in patterns if p.novelty > 0}
+        """The best saved fix whose key pattern is rising here and whose other errors overlap enough."""
+        rising = {p.id for p in patterns if p.is_rising}
         current = set(signature_of(patterns))
         best, best_overlap = None, 0
         for item in self.table.query(f"fixes#{log_group}"):
             fix = Fix(**json.loads(item["body"]))
-            if fix.pattern not in new:
+            if fix.pattern not in rising:
                 continue
             saved = set(fix.signature)
             overlap = len(saved & current) / len(saved | current) if saved | current else 1
