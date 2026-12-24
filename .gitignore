@@ -5,3 +5,5 @@ __pycache__/
 .aws-sam/
 .incident-helper/
 .env
+.pykit/
+image.tar

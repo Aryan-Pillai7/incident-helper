@@ -1,0 +1,23 @@
+# The same checks as azure-pipelines.yml, for GitHub.
+name: platform
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv==0.11.32
+      - run: uv run --frozen --group service python service.py --once
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t incident-helper .
+      - run: docker save -o image.tar incident-helper
+      - name: Stop on critical vulnerabilities
+        run: >-
+          docker run --rm -v "$PWD/image.tar:/image.tar:ro" ghcr.io/aquasecurity/trivy:0.69.3 image
+          --input /image.tar --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1

@@ -1,0 +1,6 @@
+# What `pykit provision` sets up, and who may do what on the package feed.
+python = "3.13"
+
+[access]
+developer = ["read"]
+pipeline = ["read", "publish"]

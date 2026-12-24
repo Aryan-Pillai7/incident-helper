@@ -1,0 +1,10 @@
+.git
+.github
+.venv
+.pykit
+.env
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+dist
+image.tar

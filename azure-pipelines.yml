@@ -1,0 +1,32 @@
+# Run the project once through the kit, then build and scan its image. `pykit pipeline` runs this file locally.
+trigger:
+  branches: {include: [main]}
+
+pool: {vmImage: ubuntu-24.04}
+
+variables:
+  Image: incident-helper
+
+stages:
+  - stage: Check
+    jobs:
+      - job: Run
+        steps:
+          - script: uv --version || pip install uv==0.11.32
+            displayName: Install uv
+          - script: uv run --frozen --group service python service.py --once
+            displayName: Run once
+
+  - stage: Image
+    jobs:
+      - job: Scan
+        steps:
+          - script: docker build -t $(Image) .
+            displayName: Build the image
+          - script: docker save -o image.tar $(Image)
+            displayName: Save the image
+          - script: >-
+              docker run --rm -v "$(Build.SourcesDirectory)/image.tar:/image.tar:ro"
+              ghcr.io/aquasecurity/trivy:0.69.3 image --input /image.tar
+              --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1
+            displayName: Stop on critical vulnerabilities

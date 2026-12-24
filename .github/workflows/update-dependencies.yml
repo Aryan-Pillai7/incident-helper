@@ -1,0 +1,27 @@
+# Once a month: upgrades uv.lock, tests it and opens a pull request. Commits carry the repo owner's name.
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+name: update-dependencies
+on:
+  schedule: [{cron: "0 4 1 * *"}]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    permissions: {contents: write, pull-requests: write}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv==0.11.32
+      - run: uv lock --upgrade
+      - run: |
+          git diff --quiet uv.lock && exit 0
+          uv run --frozen --group service python service.py --once
+          git config user.name "$GITHUB_REPOSITORY_OWNER"
+          git config user.email "$GITHUB_REPOSITORY_OWNER_ID+$GITHUB_REPOSITORY_OWNER@users.noreply.github.com"
+          git switch -c update-dependencies
+          git commit -m "fix: update locked dependencies" uv.lock
+          git push --force origin update-dependencies
+          gh pr view update-dependencies --json state --jq .state | grep -qx OPEN ||
+            gh pr create --title "fix: update locked dependencies" --body "Upgraded uv.lock. The checks passed before this was opened."
+        env:
+          GH_TOKEN: ${{ github.token }}
