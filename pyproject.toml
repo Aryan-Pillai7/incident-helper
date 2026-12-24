@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incident-helper"
+version = "0.1.0"
+description = "Turns a CloudWatch alarm into a likely root cause"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+aws = ["boto3>=1.35"]
+dev = ["pytest>=8", "boto3>=1.35", "moto[dynamodb,logs,sns,ssm]>=5", "cfn-lint>=1"]
+
+[project.scripts]
+incident-helper = "incident_helper.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
