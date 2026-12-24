@@ -1,4 +1,5 @@
-# Replays made-up incidents through the real flow and scores the answers.
+# Replays: builds logs for made-up incidents, runs them through the real flow and scores the answers.
+# Then repeats each one with its fix saved, to count right and wrong reuse.
 
 import json
 import random
@@ -14,7 +15,6 @@ from .patterns import LogLine, parse_line, pattern_id, template_of
 
 INCIDENTS = Path(__file__).parents[2] / "replays" / "incidents.json"
 
-# What every service logs all day, including errors nobody has fixed.
 USUAL = [
     ("INFO", "GET /health status=200", 180),
     ("INFO", "request {id} done in {n}ms status=200", 1500),
@@ -24,8 +24,10 @@ USUAL = [
     ("ERROR", "metrics agent flush failed: connection refused {ip}", 40),
     ("ERROR", "recommendations timed out, using default", 45),
 ]
-# One-off lines, so the 50 line limit has something to cut.
-AREAS = "account basket billing catalog courier currency invoice locale menu profile promo refund region stock tax".split()
+AREAS = (
+    "account address banner basket billing brand catalog category courier coupon currency invoice "
+    "locale menu partner profile promo refund region review session stock tax wishlist"
+).split()
 ACTIONS = "archived checked cleaned compacted exported indexed loaded merged moved opened refreshed synced".split()
 
 
@@ -34,7 +36,6 @@ def load(path=INCIDENTS):
 
 
 def build(incident, fired, seed=0):
-    """The SNS event and 30 minutes of logs for one incident."""
     rng = random.Random(f"{incident['id']}-{seed}")
     lines = []
 
@@ -49,7 +50,7 @@ def build(incident, fired, seed=0):
             log(level, text, fired - rng.uniform(0.1, 1799))
     for area in AREAS:
         for action in ACTIONS:
-            if rng.random() < 0.7:
+            if rng.random() < 0.9:
                 log("INFO", f"{area} data {action}", fired - rng.uniform(0.1, 1799))
     for level, text, count, start in incident["root"] + incident["symptoms"]:
         log(level, text, fired - start)
@@ -77,14 +78,12 @@ def run_one(incident, model, table, fired, notify=lambda *_: None, seed=0):
 
 
 def replay(model, incidents, pause=0, seed=0):
-    """First sight of every incident, then a repeat of each with its fix saved."""
     table, rows = FileTable(), []
     for number, incident in enumerate(incidents):
         if number and pause:
             time.sleep(pause)
         fired = 1_750_000_000 + number * 86_400
         started = time.perf_counter()
-        # A fresh table, so no answer can come from an earlier incident.
         _, result, lines = run_one(incident, model, FileTable(), fired, seed=seed)
         seconds = time.perf_counter() - started
         root = pattern_of(incident["root"][0])
@@ -104,7 +103,6 @@ def replay(model, incidents, pause=0, seed=0):
             }
         )
     for number, (incident, row) in enumerate(zip(incidents, rows)):
-        # Every fix saved so far is in the table, so a wrong match is possible and would be counted.
         fired = 1_760_000_000 + number * 86_400
         helper, first, _ = run_one(incident, _silent_model, table, fired, seed=seed + 1)
         row["wrong_reuse"] = first.source == "knowledge base"
