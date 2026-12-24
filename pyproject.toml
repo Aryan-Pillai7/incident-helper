@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 aws = ["boto3>=1.35"]
-dev = ["pytest>=8", "boto3>=1.35", "moto[dynamodb,logs,sns,ssm]>=5", "cfn-lint>=1"]
+dev = ["pytest>=8", "boto3>=1.35", "moto[dynamodb,logs,sns,sqs,ssm]>=5", "cfn-lint>=1"]
 
 [project.scripts]
 incident-helper = "incident_helper.cli:main"

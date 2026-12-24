@@ -13,6 +13,10 @@ BASELINE_WINDOW = 20 * 60
 MAX_LINES_READ = 10_000
 
 
+class LogsError(Exception):
+    """The logs could not be read."""
+
+
 class IncidentHelper:
     def __init__(self, logs, table, model, notify, metrics, clock=time.time):
         self.logs, self.model, self.notify, self.metrics, self.clock = logs, model, notify, metrics, clock
@@ -47,8 +51,12 @@ class IncidentHelper:
             return incident
 
         split = alarm.time - INCIDENT_WINDOW
-        lines, cut = self.logs.read(alarm.log_group, split, alarm.time, MAX_LINES_READ)
-        baseline, _ = self.logs.read(alarm.log_group, split - BASELINE_WINDOW, split, MAX_LINES_READ)
+        try:
+            lines, cut = self.logs.read(alarm.log_group, split, alarm.time, MAX_LINES_READ)
+            baseline, _ = self.logs.read(alarm.log_group, split - BASELINE_WINDOW, split, MAX_LINES_READ)
+        except LogsError as error:
+            incident.note = str(error)
+            return incident
         patterns = group(lines, baseline)
         sent = patterns[:MAX_LINES_SENT]
         incident.lines_read = len(lines) + len(baseline)
@@ -57,7 +65,7 @@ class IncidentHelper:
             {"id": p.id, "level": p.level, "count": p.count, "example": p.example} for p in sent
         ]
         if cut:
-            incident.note = f"Only the first {MAX_LINES_READ} lines were read."
+            incident.note = f"There were too many logs, so only the first {len(lines)} lines were used."
         if not patterns:
             incident.note = "The log group had no lines in the 10 minutes before the alarm."
             return incident
