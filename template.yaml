@@ -1,0 +1,131 @@
+# AWS resources for one stage. Not deployed yet; CI only checks that it is valid.
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Turns CloudWatch alarms into likely root causes
+
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [staging, production]
+  ReportEmail:
+    Type: String
+    Description: Gets the reports. AWS sends a confirmation email first.
+  LogGroupPrefix:
+    Type: String
+    Default: /ecs/
+    Description: The helper may only read log groups that start with this
+  GeminiModel:
+    Type: String
+    Default: gemini-3.8-flash
+
+Resources:
+  # Point your CloudWatch alarms at this topic.
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+
+  ReportTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref ReportEmail
+
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+
+  HelperLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/incident-helper-${Stage}
+      RetentionInDays: 30
+
+  HelperRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: only-what-it-needs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt HelperLogs.Arn
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${LogGroupPrefix}*
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query]
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref ReportTopic
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/incident-helper/${Stage}/gemini-key
+
+  Helper:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub incident-helper-${Stage}
+      CodeUri: src/
+      Handler: incident_helper.lambda_handler.handler
+      Runtime: python3.13
+      MemorySize: 512
+      Timeout: 60
+      Role: !GetAtt HelperRole.Arn
+      LoggingConfig: {LogGroup: !Ref HelperLogs}
+      Environment:
+        Variables:
+          STAGE: !Ref Stage
+          TABLE_NAME: !Ref Table
+          REPORT_TOPIC: !Ref ReportTopic
+          GEMINI_MODEL: !Ref GeminiModel
+          GEMINI_KEY_PARAMETER: !Sub /incident-helper/${Stage}/gemini-key
+      Events:
+        Alarm:
+          Type: SNS
+          Properties: {Topic: !Ref AlarmTopic}
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub incident-helper-${Stage}
+      DashboardBody: !Sub |
+        {"widgets": [
+          {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Seconds from alarm to diagnosis", "region": "${AWS::Region}", "period": 300,
+            "metrics": [
+              ["IncidentHelper", "SecondsSinceAlarm", "Stage", "${Stage}", {"stat": "p95"}],
+              [".", "DiagnosisSeconds", ".", ".", {"stat": "p95"}]]}},
+          {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6, "properties": {
+            "title": "Errors and answers", "region": "${AWS::Region}", "period": 300, "stat": "Sum",
+            "metrics": [
+              ["AWS/Lambda", "Errors", "FunctionName", "incident-helper-${Stage}"],
+              ["IncidentHelper", "Undiagnosed", "Stage", "${Stage}"],
+              [".", "KnowledgeBaseHits", ".", "."]]}}
+        ]}
+
+Outputs:
+  AlarmTopic:
+    Value: !Ref AlarmTopic
+  TableName:
+    Value: !Ref Table
